@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카드뉴스 편집기</title>
+<style>
+  :root {
+    --bg: #f3f3f1; --panel: #ffffff; --line: #e2e2de; --ink: #1d1d1f; --sub: #6b6b70;
+    --accent: #2f5bea; --accent-soft: #e8eeff; --danger: #d33a2c; --ok: #1f8a4c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  .app { display: grid; grid-template-rows: 52px 1fr; height: 100vh; }
+  header { display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--panel);
+    border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 700; white-space: nowrap; }
+  header .status { color: var(--sub); font-size: 13px; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: #f6f6f4; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.07); }
+  .btn.danger { color: var(--danger); }
+  .main { display: grid; grid-template-columns: 132px 1fr 300px; min-height: 0; }
+  .thumbs { overflow-y: auto; padding: 12px; border-right: 1px solid var(--line); background: var(--panel); }
+  .thumb { position: relative; margin-bottom: 10px; border-radius: 6px; overflow: hidden; cursor: pointer;
+    border: 2px solid transparent; background: #ddd; aspect-ratio: 4 / 5; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .no { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.6); color: #fff;
+    font-size: 11px; padding: 1px 6px; border-radius: 4px; }
+  .thumb.on { border-color: var(--accent); }
+  .stage-wrap { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 16px; }
+  .stage { position: relative; box-shadow: 0 6px 30px rgba(0,0,0,.12); background: #ccc; user-select: none; }
+  .stage img { display: block; width: 100%; height: 100%; pointer-events: none; }
+  .safe { position: absolute; border: 1px dashed rgba(47,91,234,.35); pointer-events: none; }
+  .box { position: absolute; border: 1px dashed rgba(47,91,234,0); cursor: move; border-radius: 2px; }
+  .stage:hover .box { border-color: rgba(47,91,234,.35); }
+  .box.on { border: 2px solid var(--accent) !important; background: rgba(47,91,234,.05); }
+  .box .tag { position: absolute; top: -22px; left: -2px; background: var(--accent); color: #fff; font-size: 11px;
+    padding: 1px 6px; border-radius: 4px; display: none; white-space: nowrap; }
+  .box.on .tag { display: block; }
+  .busy { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px;
+    padding: 2px 8px; border-radius: 10px; display: none; }
+  .panel { overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 14px 16px 40px; }
+  .panel h2 { font-size: 13px; margin: 18px 0 8px; color: var(--sub); font-weight: 600; }
+  .panel h2:first-child { margin-top: 0; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .row label { width: 58px; flex: none; color: var(--sub); font-size: 13px; }
+  .row > :not(label) { flex: 1; min-width: 0; }
+  textarea { width: 100%; min-height: 96px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: vertical; }
+  select, input[type=number] { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #fff; }
+  input[type=number] { width: 72px; flex: none !important; }
+  input[type=range] { accent-color: var(--accent); }
+  input[type=color] { width: 40px; height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; flex: none !important; background: #fff; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; background: #fff; padding: 6px 0; cursor: pointer; }
+  .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .hint { color: var(--sub); font-size: 12px; margin: -4px 0 10px; }
+  .empty { color: var(--sub); font-size: 13px; padding: 10px 12px; background: #f7f7f5; border-radius: 8px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .check { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; cursor: pointer; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1d1d1f; color: #fff;
+    padding: 10px 16px; border-radius: 10px; font-size: 13px; max-width: 80vw; display: none; z-index: 10; }
+  .keys { color: var(--sub); font-size: 12px; line-height: 1.7; }
+  .keys b { display: inline-block; min-width: 22px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px;
+    background: #fafaf8; color: var(--ink); font-weight: 500; text-align: center; margin-right: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>카드뉴스 편집기</h1>
+    <span class="status" id="status">불러오는 중…</span>
+    <button class="btn" id="undo" title="되돌리기 (⌘Z)">↶ 되돌리기</button>
+    <button class="btn" id="redo" title="다시 하기 (⇧⌘Z)">↷</button>
+    <button class="btn" id="openFinal">완성본 폴더</button>
+    <button class="btn primary" id="save" title="저장 (⌘S)">저장하고 완성본 굽기</button>
+    <button class="btn" id="quit">편집 끝</button>
+  </header>
+  <div class="main">
+    <div class="thumbs" id="thumbs"></div>
+    <div class="stage-wrap" id="stageWrap">
+      <div class="stage" id="stage">
+        <img id="view" alt="">
+        <div class="safe" id="safe"></div>
+        <div class="busy" id="busy">그리는 중</div>
+      </div>
+    </div>
+    <div class="panel" id="panel"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let S = null;            // 서버 상태 {data, families, W, H}
+let cur = 0;             // 지금 장 인덱스
+let sel = -1;            // 선택한 글자 덩어리
+let boxes = [];          // 서버가 잰 글자 상자 [left, top, w, h] (캔버스 px)
+let hist = [], fut = []; // 되돌리기 / 다시 하기
+let dirty = false, seq = 0, k = 0.5;
+const thumbsImg = {};
+
+const slide = () => S.data.slides[cur];
+const style = () => S.data.style;
+const snap = () => JSON.stringify(S.data);
+
+function commit() {                 // 바뀌기 직전 상태를 기록
+  hist.push(lastSnap); if (hist.length > 200) hist.shift();
+  fut = []; lastSnap = snap(); setDirty(true);
+}
+let lastSnap = null;
+function setDirty(v) { dirty = v; $('status').textContent = (v ? '● 저장 안 됨 · ' : '') + statusBase(); }
+function statusBase() { return `${S.project} · ${cur + 1}/${S.data.slides.length}장`; }
+
+function toast(msg, ms = 2600) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms);
+}
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+
+// ── 그리기 ─────────────────────────────
+let pending = null, inflight = false;
+function refresh() { pending = cur; if (!inflight) pump(); }
+async function pump() {
+  if (pending === null) return;
+  inflight = true; const i = pending; pending = null; const my = ++seq;
+  $('busy').style.display = 'block';
+  try {
+    const r = await api('/api/preview', { slide: S.data.slides[i], style: style(), width: 900 });
+    const src = 'data:image/jpeg;base64,' + r.img;
+    thumbsImg[i] = src; const th = document.querySelector(`.thumb[data-i="${i}"] img`); if (th) th.src = src;
+    if (i === cur && my === seq) { $('view').src = src; boxes = r.boxes; if (!drag) drawBoxes(); }  // 끄는 중엔 상자를 다시 만들지 않는다
+  } catch (e) { toast('그리기 오류: ' + e.message, 5000); }
+  inflight = false; $('busy').style.display = pending === null ? 'none' : 'block';
+  if (pending !== null) pump();
+}
+
+function layout() {
+  const wrap = $('stageWrap'); const h = Math.min(wrap.clientHeight - 32, (wrap.clientWidth - 32) * S.H / S.W);
+  k = h / S.H; const st = $('stage'); st.style.height = h + 'px'; st.style.width = (S.W * k) + 'px';
+  const m = 40 * k, safe = $('safe');
+  Object.assign(safe.style, { left: m + 'px', top: m + 'px', width: (S.W * k - 2 * m) + 'px', height: (h - 2 * m) + 'px' });
+  drawBoxes();
+}
+
+function drawBoxes() {
+  document.querySelectorAll('.box').forEach(b => b.remove());
+  const texts = slide().texts || [];
+  boxes.forEach((b, i) => {
+    if (!texts[i]) return;
+    const d = document.createElement('div'); d.className = 'box' + (i === sel ? ' on' : ''); d.dataset.i = i;
+    const pad = 6;
+    Object.assign(d.style, { left: (b[0] * k - pad) + 'px', top: (b[1] * k - pad) + 'px', width: (b[2] * k + 2 * pad) + 'px', height: (b[3] * k + 2 * pad) + 'px' });
+    d.innerHTML = `<span class="tag">글자 ${i + 1} · 끌어서 옮기기</span>`;
+    d.addEventListener('pointerdown', startDrag);
+    d.addEventListener('dblclick', () => { const ta = $('f-text'); if (ta) { ta.focus(); ta.select(); } });
+    $('stage').appendChild(d);
+  });
+}
+
+// ── 끌어 옮기기 ─────────────────────────
+let drag = null;
+function startDrag(e) {
+  const i = +e.currentTarget.dataset.i;
+  if (sel !== i) { sel = i; renderPanel(); drawBoxes(); }
+  const t = slide().texts[i]; const el = document.querySelector(`.box[data-i="${i}"]`);
+  drag = { i, x0: e.clientX, y0: e.clientY, tx: t.x ?? 0.06, ty: t.y ?? 0.6, el, l: parseFloat(el.style.left), tp: parseFloat(el.style.top), moved: false };
+  window.addEventListener('pointermove', onDrag); window.addEventListener('pointerup', endDrag, { once: true });
+  e.preventDefault();
+}
+let dragTimer = 0;
+function onDrag(e) {
+  if (!drag) return;
+  const dx = (e.clientX - drag.x0), dy = (e.clientY - drag.y0);
+  if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+  if (!drag.moved) { drag.moved = true; hist.push(lastSnap); fut = []; }
+  const t = slide().texts[drag.i];
+  t.x = +(drag.tx + dx / k / S.W).toFixed(4); t.y = +(drag.ty + dy / k / S.H).toFixed(4);
+  drag.el.style.left = (drag.l + dx) + 'px'; drag.el.style.top = (drag.tp + dy) + 'px';
+  syncPos(); const now = Date.now(); if (now - dragTimer > 140) { dragTimer = now; refresh(); }
+}
+function endDrag(e) {
+  window.removeEventListener('pointermove', onDrag);
+  const moved = drag && drag.moved; drag = null;
+  if (moved) { lastSnap = snap(); setDirty(true); refresh(); } else drawBoxes();
+}
+function syncPos() {
+  const t = slide().texts[sel]; if (!t) return;
+  if ($('f-x')) $('f-x').value = Math.round((t.x ?? 0) * S.W);
+  if ($('f-y')) $('f-y').value = Math.round((t.y ?? 0) * S.H);
+}
+
+// ── 오른쪽 패널 ─────────────────────────
+function opt(list, v) { return list.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join(''); }
+function renderPanel() {
+  const s = slide(), st = style(), t = (s.texts || [])[sel];
+  let h = '';
+  if (t) {
+    const fam = t.family || st.family || '고딕';
+    const weights = S.families[fam] || [];
+    const w = t.weight || st.font || 'Bold';
+    const color = t.color || st.text_color || '#ffffff';
+    h += `<h2>글자 ${sel + 1}</h2>
+      <textarea id="f-text" spellcheck="false">${t.text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea>
+      <div class="hint">엔터로 줄바꿈 · [대괄호]로 감싼 말은 강조색</div>
+      <div class="btns" style="margin-bottom:12px"><button class="btn" id="f-hl">선택한 말 강조 [ ]</button></div>
+      <div class="row"><label>글꼴</label><select id="f-family">${opt(Object.keys(S.families), fam)}</select></div>
+      <div class="row"><label>굵기</label><select id="f-weight">${opt(weights, weights.includes(w) ? w : weights[weights.length - 1])}</select></div>
+      <div class="row"><label>크기</label><input type="range" id="f-size-r" min="16" max="260" value="${t.size || 64}"><input type="number" id="f-size" min="8" max="400" value="${t.size || 64}"></div>
+      <div class="row"><label>색</label><input type="color" id="f-color" value="${color}"><button class="btn" id="f-color-reset" ${t.color ? '' : 'disabled'}>기본색으로</button></div>
+      <div class="row"><label>줄 간격</label><input type="range" id="f-gap" min="0.8" max="2.2" step="0.02" value="${t.line_gap || 1.3}"></div>
+      <div class="row"><label>정렬</label><div class="seg" id="f-align">
+        ${['left','center','right'].map((a, n) => `<button data-a="${a}" class="${(t.align||'left')===a?'on':''}">${['왼쪽','가운데','오른쪽'][n]}</button>`).join('')}</div></div>
+      <div class="row"><label>위치</label><input type="number" id="f-x" value="${Math.round((t.x ?? 0) * S.W)}" title="가로 px"><input type="number" id="f-y" value="${Math.round((t.y ?? 0) * S.H)}" title="세로 px"></div>
+      <div class="btns"><button class="btn" id="f-dup">복제</button><button class="btn danger" id="f-del">삭제</button></div>`;
+  } else {
+    h += `<h2>글자</h2><div class="empty">그림 위 글자를 누르면 여기서 고칠 수 있습니다. 끌면 옮겨집니다.</div>`;
+  }
+  h += `<h2>이 장</h2><div class="btns"><button class="btn" id="add">＋ 글자 추가</button></div>
+    <h2>전체 장 공통</h2>
+    <div class="row"><label>글자색</label><input type="color" id="g-color" value="${st.text_color || '#ffffff'}"><span class="hint" style="margin:0">색을 따로 안 정한 글자</span></div>
+    <div class="row"><label>강조색</label><input type="color" id="g-accent" value="${st.accent_color || '#ffd54a'}"><span class="hint" style="margin:0">[대괄호] 글자</span></div>
+    <label class="check"><input type="checkbox" id="g-ink" ${st.ink ? 'checked' : ''}> 잉크 질감 (인쇄물 느낌)</label>
+    <div class="row"><label>질감 세기</label><input type="range" id="g-inkamt" min="0.3" max="1.6" step="0.1" value="${st.ink_amount || 1}" ${st.ink ? '' : 'disabled'}></div>
+    <label class="check"><input type="checkbox" id="g-shadow" ${st.shadow ? 'checked' : ''}> 글자 그림자 (사진 배경용)</label>
+    <h2>단축키</h2>
+    <div class="keys"><b>←↑↓→</b>1px 옮기기 (Shift는 10px)<br><b>⌘Z</b>되돌리기 <b>⇧⌘Z</b>다시 하기<br><b>⌘S</b>저장하고 완성본 굽기<br><b>Delete</b>선택한 글자 삭제<br>글자를 두 번 누르면 문구 칸으로 이동</div>`;
+  $('panel').innerHTML = h;
+  bindPanel();
+}
+
+function change(fn, redraw = true) { fn(); commit(); if (redraw) refresh(); }
+let typingTimer = 0;
+function bindPanel() {
+  const t = (slide().texts || [])[sel], st = style();
+  const on = (id, ev, f) => { const el = $(id); if (el) el.addEventListener(ev, f); };
+  if (t) {
+    on('f-text', 'input', e => { t.text = e.target.value; clearTimeout(typingTimer); typingTimer = setTimeout(() => { commit(); refresh(); }, 220); });
+    on('f-hl', 'click', () => {
+      const ta = $('f-text'), a = ta.selectionStart, b = ta.selectionEnd;
+      if (a === b) return toast('강조할 말을 문구 칸에서 먼저 드래그해 주세요');
+      change(() => { t.text = t.text.slice(0, a) + '[' + t.text.slice(a, b) + ']' + t.text.slice(b); }); renderPanel();
+    });
+    on('f-family', 'change', e => change(() => { t.family = e.target.value; const ws = S.families[t.family]; if (!ws.includes(t.weight)) t.weight = ws[ws.length - 1]; renderPanel(); }));
+    on('f-weight', 'change', e => change(() => { t.weight = e.target.value; }));
+    const setSize = v => { t.size = +v; $('f-size').value = v; $('f-size-r').value = v; };
+    on('f-size-r', 'input', e => { setSize(e.target.value); refresh(); });
+    on('f-size-r', 'change', () => commit());
+    on('f-size', 'change', e => change(() => setSize(e.target.value)));
+    on('f-color', 'input', e => { t.color = e.target.value; refresh(); });
+    on('f-color', 'change', () => { commit(); renderPanel(); });
+    on('f-color-reset', 'click', () => change(() => { delete t.color; renderPanel(); }));
+    on('f-gap', 'input', e => { t.line_gap = +e.target.value; refresh(); });
+    on('f-gap', 'change', () => commit());
+    document.querySelectorAll('#f-align button').forEach(b => b.addEventListener('click', () => change(() => {
+      const box = boxes[sel], old = t.align || 'left', nw = b.dataset.a;   // 보이는 자리는 그대로 두고 기준점만 바꾼다
+      const left = box[0], w = box[2];
+      t.x = +((nw === 'left' ? left : nw === 'center' ? left + w / 2 : left + w) / S.W).toFixed(4);
+      t.align = nw; renderPanel();
+    })));
+    on('f-x', 'change', e => change(() => { t.x = +(e.target.value / S.W).toFixed(4); }));
+    on('f-y', 'change', e => change(() => { t.y = +(e.target.value / S.H).toFixed(4); }));
+    on('f-dup', 'click', () => change(() => { const c = JSON.parse(JSON.stringify(t)); c.y = +(c.y + 0.04).toFixed(4); slide().texts.push(c); sel = slide().texts.length - 1; renderPanel(); }));
+    on('f-del', 'click', delSel);
+  }
+  on('add', 'click', () => change(() => {
+    slide().texts = slide().texts || [];
+    slide().texts.push({ text: '새 글자', size: 64, weight: 'Bold', x: 0.1, y: 0.5, align: 'left' });
+    sel = slide().texts.length - 1; renderPanel();
+  }));
+  on('g-color', 'input', e => { st.text_color = e.target.value; refresh(); });
+  on('g-color', 'change', () => { commit(); refreshAll(); });
+  on('g-accent', 'input', e => { st.accent_color = e.target.value; refresh(); });
+  on('g-accent', 'change', () => { commit(); refreshAll(); });
+  on('g-ink', 'change', e => { change(() => { st.ink = e.target.checked; }, false); renderPanel(); refreshAll(); });
+  on('g-inkamt', 'input', e => { st.ink_amount = Math.round(e.target.value * 10) / 10; refresh(); });
+  on('g-inkamt', 'change', () => { commit(); refreshAll(); });
+  on('g-shadow', 'change', e => { change(() => { st.shadow = e.target.checked; }, false); refreshAll(); });
+}
+function delSel() {
+  if (sel < 0) return;
+  change(() => { slide().texts.splice(sel, 1); sel = -1; renderPanel(); });
+}
+
+// ── 장 이동·전체 다시 그리기 ─────────────────
+function buildThumbs() {
+  $('thumbs').innerHTML = S.data.slides.map((s, i) =>
+    `<div class="thumb ${i === cur ? 'on' : ''}" data-i="${i}"><img alt=""><span class="no">${String(s.no).padStart(2, '0')}</span></div>`).join('');
+  document.querySelectorAll('.thumb').forEach(el => el.addEventListener('click', () => go(+el.dataset.i)));
+}
+function go(i) {
+  cur = i; sel = -1; boxes = [];
+  document.querySelectorAll('.thumb').forEach(el => el.classList.toggle('on', +el.dataset.i === i));
+  if (thumbsImg[i]) $('view').src = thumbsImg[i];
+  setDirty(dirty); renderPanel(); drawBoxes(); refresh();
+}
+async function refreshAll() {
+  for (let i = 0; i < S.data.slides.length; i++) {
+    if (i === cur) { refresh(); continue; }
+    try {
+      const r = await api('/api/preview', { slide: S.data.slides[i], style: style(), width: 900 });
+      thumbsImg[i] = 'data:image/jpeg;base64,' + r.img;
+      const th = document.querySelector(`.thumb[data-i="${i}"] img`); if (th) th.src = thumbsImg[i];
+    } catch (e) {}
+  }
+}
+
+function undo() { if (!hist.length) return; fut.push(snap()); S.data = JSON.parse(hist.pop()); lastSnap = snap(); after(); }
+function redo() { if (!fut.length) return; hist.push(snap()); S.data = JSON.parse(fut.pop()); lastSnap = snap(); after(); }
+function after() { if (sel >= (slide().texts || []).length) sel = -1; setDirty(true); renderPanel(); refreshAll(); }
+
+async function save() {
+  $('save').disabled = true; $('save').textContent = '굽는 중…';
+  try {
+    const r = await api('/api/save', { data: S.data });
+    setDirty(false);
+    toast(r.warnings.length ? '저장했습니다. 확인할 곳: ' + r.warnings.join(' / ') : `저장했습니다. 5_최종에 ${S.data.slides.length}장을 다시 구웠습니다.`, r.warnings.length ? 7000 : 2600);
+  } catch (e) { toast('저장 오류: ' + e.message, 6000); }
+  $('save').disabled = false; $('save').textContent = '저장하고 완성본 굽기';
+}
+
+document.addEventListener('keydown', e => {
+  const typing = ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName);
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); save(); return; }
+  if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (typing) return;
+  const t = (slide().texts || [])[sel];
+  if (t && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+    e.preventDefault(); const st = e.shiftKey ? 10 : 1;
+    change(() => {
+      if (e.key === 'ArrowLeft') t.x = +((t.x * S.W - st) / S.W).toFixed(4);
+      if (e.key === 'ArrowRight') t.x = +((t.x * S.W + st) / S.W).toFixed(4);
+      if (e.key === 'ArrowUp') t.y = +((t.y * S.H - st) / S.H).toFixed(4);
+      if (e.key === 'ArrowDown') t.y = +((t.y * S.H + st) / S.H).toFixed(4);
+      syncPos();
+    });
+  }
+  if (t && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); delSel(); }
+  if (e.key === 'Escape') { sel = -1; renderPanel(); drawBoxes(); }
+});
+$('stage').addEventListener('pointerdown', e => { if (e.target.id === 'view' || e.target.id === 'stage' || e.target.id === 'safe') { sel = -1; renderPanel(); drawBoxes(); } });
+$('undo').onclick = undo; $('redo').onclick = redo; $('save').onclick = save;
+$('openFinal').onclick = () => api('/api/open-final', {});
+$('quit').onclick = async () => {
+  if (dirty && !confirm('저장하지 않은 수정이 있습니다. 그래도 끝낼까요?')) return;
+  dirty = false; await api('/api/quit', {}).catch(() => {});
+  document.body.innerHTML = '<div style="padding:40px;font-size:16px">편집기를 닫았습니다. 이 창은 닫으셔도 됩니다.</div>';
+};
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('resize', layout);
+
+(async () => {
+  S = await api('/api/state'); lastSnap = snap();
+  buildThumbs(); layout(); go(0); refreshAll();
+})().catch(e => { $('status').textContent = '불러오기 실패: ' + e.message; });
+</script>
+</body>
+</html>

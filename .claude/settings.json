@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash .claude/skills/*)",
+      "Bash(python3:*)",
+      "Bash(python:*)",
+      "Bash(ffmpeg:*)",
+      "Bash(ffprobe:*)",
+      "Bash(brew:*)",
+      "Bash(winget:*)",
+      "Bash(yt-dlp:*)",
+      "Bash(aside:*)",
+      "Bash(open:*)",
+      "Bash(start:*)",
+      "Bash(mkdir:*)",
+      "Bash(cp:*)",
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(grep:*)",
+      "Bash(find:*)",
+      "Bash(which:*)",
+      "Bash(git pull:*)"
+    ]
+  }
+}
